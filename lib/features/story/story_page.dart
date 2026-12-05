@@ -131,13 +131,19 @@ class _StoryPageState extends ConsumerState<StoryPage> {
   /// feed-rhythm cards for the remainder.
   Widget _story(BuildContext context, NewsSignalColors c, Article a) {
     final videoOk = throttleVideoCards([a, ..._more]);
+    // STANDING ORDER: no-photo stories never fill the slider/pairs (where they'd
+    // show a lone placeholder tile) — they're pooled into a trailing "More
+    // headlines" text block. The slider + pairs are image-bearing only.
+    final split = splitForHeadlines(_more);
+    final imageMore = split.withImage;
+    final noPhotoMore = split.imageless;
     // First slice of More News becomes the horizontal slider; the rest renders
     // as 2-up compact pairs (the Feed page's small side-by-side cards) — never
     // a trailing big cover card (owner spec 2026-11-27).
     const sliderCount = 8;
-    final sliderItems = _more.take(sliderCount).toList();
-    final restMore = _more.length > sliderCount
-        ? _more.skip(sliderCount).cast<Article>().toList()
+    final sliderItems = imageMore.take(sliderCount).toList();
+    final restMore = imageMore.length > sliderCount
+        ? imageMore.skip(sliderCount).toList()
         : <Article>[];
     // Chunk the remainder into pairs so each row is two small cards.
     final restPairs = <List<Article>>[];
@@ -227,6 +233,10 @@ class _StoryPageState extends ConsumerState<StoryPage> {
             },
           ),
         ],
+
+        // ── 5. "More headlines" — pooled no-photo stories as T1 text rows ───────
+        if (noPhotoMore.isNotEmpty)
+          SliverToBoxAdapter(child: moreHeadlinesBlock(context, noPhotoMore)),
 
         // ── Bottom padding ──────────────────────────────────────────────────────
         const SliverToBoxAdapter(

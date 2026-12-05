@@ -96,7 +96,12 @@ class _DigestPageState extends ConsumerState<DigestPage> {
   /// CustomScrollView matching the Feed page layout: pinned AppBar + slivers.
   Widget _feed(BuildContext context, NewsSignalColors c, List<Article> articles) {
     final videoOk = throttleVideoCards(articles);
-    final rows = planFeedRows(articles);
+    // STANDING ORDER: no-photo stories are pooled out of the cadence into a
+    // trailing "More headlines" block — exactly like the Feed tab — so the
+    // digest's lead card is always a large image card, never a no-photo one.
+    final split = splitForHeadlines(articles);
+    final imageless = split.imageless;
+    final rows = planFeedRows(split.withImage);
 
     return CustomScrollView(
       controller: _scroll,
@@ -119,6 +124,8 @@ class _DigestPageState extends ConsumerState<DigestPage> {
             );
           },
         ),
+        if (imageless.isNotEmpty)
+          SliverToBoxAdapter(child: moreHeadlinesBlock(context, imageless)),
         const SliverToBoxAdapter(
           child: SizedBox(height: AppSpace.xl),
         ),

@@ -45,6 +45,15 @@ void main() {
       expect(src.contains('discover_page'), isFalse,
           reason: 'Push landings must NEVER import DiscoverPage.');
     });
+
+    test('pools no-photo stories out of the slider/pairs (standing order)', () {
+      expect(src, contains('splitForHeadlines('),
+          reason: 'No-photo stories must be split out of the slider/pairs so '
+              'they never show a lone placeholder CompactCard.');
+      expect(src, contains('moreHeadlinesBlock('),
+          reason: 'Pooled no-photo stories render in the trailing "More '
+              'headlines" text block, never as large/placeholder cards.');
+    });
   });
 
   group('Digest landing (DigestPage) is locked', () {
@@ -63,6 +72,16 @@ void main() {
 
     test('never routes through the Feed tab (DiscoverPage)', () {
       expect(src.contains('discover_page'), isFalse);
+    });
+
+    test('pools no-photo stories into a "More headlines" block (standing order)',
+        () {
+      expect(src, contains('splitForHeadlines('),
+          reason: 'The digest must split no-photo stories out of the cadence '
+              'so the lead card is always a large image card.');
+      expect(src, contains('moreHeadlinesBlock('),
+          reason: 'Pooled no-photo stories render in the trailing "More '
+              'headlines" text block, like the Feed tab.');
     });
   });
 

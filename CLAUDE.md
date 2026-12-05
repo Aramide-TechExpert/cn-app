@@ -59,10 +59,23 @@ back button. Never hand-roll a `SliverAppBar` on a landing.
   4. **"More to read"** — the remainder as **2-up compact pairs** (`feedPairRow`,
      the small side-by-side Feed-page cards). NO trailing big cover card
      (owner spec 2026-11-27). A lone odd item → a single `CompactCard`.
+  5. **"More headlines"** — no-photo stories pooled out of the slider/pairs via
+     `splitForHeadlines` + `moreHeadlinesBlock` (owner 2026-12-05), so they never
+     show a lone placeholder `CompactCard`. Slider + pairs are image-only.
 - **Digest (multi-push)** → `/digest?ids=` → `DigestPage`:
   0. **Header** — `landingHeader(eyebrow: '<n> stories', title: 'Fresh Stories')`
-  1. the full pushed group via `planFeedRows` + `newsFeedCard` + `feedPairRow`
-     — identical to the Feed tab.
+  1. the pushed group via `planFeedRows(split.withImage)` + `newsFeedCard` +
+     `feedPairRow` — identical to the Feed tab (which also pools), then a
+     trailing `moreHeadlinesBlock` for the no-photo stories.
+
+**No-photo rule on landings (owner 2026-12-05):** the standing order applies
+here too — a no-photo story is NEVER a large/Featured card and never leads.
+`newsFeedCard`/`feedCard` now return the T1 `ListCard` for any imageless story
+(the old `FeaturedCard`-for-no-photo branch is gone), so the lead/hero is always
+an image card; imageless stories sit in the trailing "More headlines" block. The
+one unavoidable exception is a single-push whose OWN pushed story has no image —
+it still shows as the hero (it's the subject), rendered as the clean T1 card, not
+a big placeholder.
 
 Both share the footer via `LandingBottomNav` and the destinations/routes in
 `kAppNavDestinations` / `kAppNavRoutes` (also used by `ScaffoldWithNav`), and the

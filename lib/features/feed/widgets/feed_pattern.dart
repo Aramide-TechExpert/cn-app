@@ -27,6 +27,8 @@ Widget feedCard(int i, Article a,
   if (a.hasPlayableVideo && a.hasImage && videoOk) {
     return VideoCard(article: a, flushBelow: flushBelow);
   }
+  // STANDING ORDER: a no-photo story is never a large/Featured card — the T1 row.
+  if (!a.hasImage) return ListCard(article: a);
   Widget overlay() => Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
         child: OverlayCard(article: a, flushBelow: flushBelow),
@@ -191,10 +193,12 @@ Widget newsFeedCard(int i, Article a,
   if (a.hasPlayableVideo && a.hasImage && videoOk) {
     return VideoCard(article: a, flushBelow: flushBelow);
   }
+  // STANDING ORDER: a no-photo story is NEVER a large/Featured card — always
+  // the compact T1 text row (ListCard). On the feeds/digest it's pooled out of
+  // the cadence entirely; this also guards the one spot it still reaches
+  // newsFeedCard — the single-push hero when the pushed story has no image.
   if (!a.hasImage) {
-    return (a.whyItMatters ?? '').isNotEmpty
-        ? FeaturedCard(article: a)
-        : ListCard(article: a);
+    return ListCard(article: a);
   }
   if (i == 0) {
     return OverlayCard(
