@@ -85,6 +85,20 @@ the test and this section in lockstep.
 Never introduce a bespoke card cycle on any new surface — add new surfaces to
 `feed_pattern.dart` instead.
 
+## 🔒 STANDING ORDER — no-photo stories go to small/list rows only (2026-12-05)
+A story with **no usable photo** must **never** fill a big/hero/overlay/
+bento/wide/magazine slot — a text-only card in a large image cell deforms the
+whole feed. `feed_pattern.dart` enforces this: every image variant is gated
+`a.hasImage ? ImageCard : ListCard/FeaturedCard`, and `newsFeedCard` returns
+Featured/List for imageless stories **before** the `i==0` hero check — so a
+no-photo story is never the Overlay hero. Keep it that way.
+The no-photo card is the **T1 text card** = `ListCard` (card_variants.dart):
+`SourceChip` (source-tinted initial) + source name header → `SignalRow` badges
+→ headline → blurb → time·read footer (`SourceLine(showSource:false)`). The
+branded cover tile (`_brandedCover`) is ONLY for an image that EXISTS but fails
+to load, not for known-imageless stories. Mirrors the web
+(`article-card.tsx` → `list` variant + `SourceChip`).
+
 ## Architecture
 ```
 lib/

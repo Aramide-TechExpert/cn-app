@@ -503,6 +503,20 @@ class ListCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // T1 text-card header: source-tinted chip + name (the colour
+              // anchor a no-photo story would otherwise get from its thumbnail).
+              Row(children: [
+                SourceChip(source: article.source, size: 22),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(article.source,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.bodyStrong
+                          .copyWith(color: c.text, fontSize: 13)),
+                ),
+              ]),
+              const SizedBox(height: 8),
               SignalRow(article: article),
               const SizedBox(height: 6),
               Text(article.title,
@@ -517,7 +531,7 @@ class ListCard extends ConsumerWidget {
                     style: AppText.body.copyWith(color: c.textSecondary)),
               ],
               const SizedBox(height: 6),
-              SourceLine(article: article, showReadTime: true),
+              SourceLine(article: article, showReadTime: true, showSource: false),
             ],
           ),
         ),

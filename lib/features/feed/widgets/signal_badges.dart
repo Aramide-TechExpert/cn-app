@@ -729,11 +729,54 @@ class SourceFavicon extends StatelessWidget {
   }
 }
 
+/// Source-tinted rounded square with the publisher initial — the colour anchor
+/// for the text-only (T1) card. A no-photo story has no thumbnail to carry its
+/// source colour, so this chip does, matching the web `SourceChip` and the
+/// branded cover tile (`_brandedCover`) used when an image fails to load.
+class SourceChip extends StatelessWidget {
+  const SourceChip({super.key, required this.source, this.size = 24});
+  final String source;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final hue = hueFromString(source).toDouble();
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            HSLColor.fromAHSL(1, hue, 0.45, 0.42).toColor(),
+            HSLColor.fromAHSL(1, hue, 0.5, 0.28).toColor(),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(initialOf(source),
+          style: TextStyle(
+              color: Colors.white,
+              fontSize: size * 0.5,
+              fontWeight: FontWeight.w800)),
+    );
+  }
+}
+
 /// Source attribution line: favicon · source · time (· read time).
+/// With [showSource] false, renders just the meta (time · read) — used by the
+/// T1 text card, whose source is already shown in the SourceChip header.
 class SourceLine extends StatelessWidget {
-  const SourceLine({super.key, required this.article, this.showReadTime = false});
+  const SourceLine(
+      {super.key,
+      required this.article,
+      this.showReadTime = false,
+      this.showSource = true});
   final Article article;
   final bool showReadTime;
+  final bool showSource;
 
   @override
   Widget build(BuildContext context) {
@@ -741,6 +784,12 @@ class SourceLine extends StatelessWidget {
     final meta = StringBuffer(timeAgo(article.publishedAt));
     if (showReadTime && article.readingMinutes > 0) {
       meta.write(' · ${readTime(article.readingMinutes)}');
+    }
+    if (!showSource) {
+      return Text(meta.toString(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.caption.copyWith(color: c.textFaint));
     }
     return Row(
       children: [
