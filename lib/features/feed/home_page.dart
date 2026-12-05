@@ -483,23 +483,32 @@ class _HomePageState extends ConsumerState<HomePage> {
                   FeedView.mixed => () {
                       // Same row planning as the News Feed: mostly single
                       // full-width cards with a periodic 2-up compact pair.
-                      final rows = planFeedRows(rest);
+                      // STANDING ORDER: no-photo stories are pooled out of the
+                      // card cadence into a trailing "More headlines" block so
+                      // they never sit among/above the big image cards.
+                      final split = splitForHeadlines(rest);
+                      final rows = planFeedRows(split.withImage);
+                      final imageless = split.imageless;
+                      final headlineSlot = imageless.isNotEmpty ? 1 : 0;
                       return SliverList.builder(
-                        itemCount: rows.length + 1,
+                        itemCount: rows.length + headlineSlot + 1,
                         itemBuilder: (context, i) {
-                          if (i == rows.length) {
-                            return _feedLoader(controller.hasMore);
+                          if (i < rows.length) {
+                            final row = rows[i];
+                            if (row.length == 2) {
+                              return feedPairRow(context, row);
+                            }
+                            final a = row.first;
+                            return feedCard(i, a,
+                                // Grey band ONLY between two stacked big
+                                // image cards.
+                                flushBelow: feedFlushBelow(rows, i, videoOk),
+                                videoOk: videoOk.contains(a.id));
                           }
-                          final row = rows[i];
-                          if (row.length == 2) {
-                            return feedPairRow(context, row);
+                          if (headlineSlot == 1 && i == rows.length) {
+                            return moreHeadlinesBlock(context, imageless);
                           }
-                          final a = row.first;
-                          return feedCard(i, a,
-                              // Grey band ONLY between two stacked big
-                              // image cards.
-                              flushBelow: feedFlushBelow(rows, i, videoOk),
-                              videoOk: videoOk.contains(a.id));
+                          return _feedLoader(controller.hasMore);
                         },
                       );
                     }(),

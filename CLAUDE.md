@@ -96,8 +96,18 @@ The no-photo card is the **T1 text card** = `ListCard` (card_variants.dart):
 `SourceChip` (source-tinted initial) + source name header → `SignalRow` badges
 → headline → blurb → time·read footer (`SourceLine(showSource:false)`). The
 branded cover tile (`_brandedCover`) is ONLY for an image that EXISTS but fails
-to load, not for known-imageless stories. Mirrors the web
-(`article-card.tsx` → `list` variant + `SourceChip`).
+to load, not for known-imageless stories.
+
+**Pooled "More headlines" block (browsing feeds only):** on the Home "Latest"
+feed and the Feed tab's mixed view, no-photo stories are pulled OUT of the card
+cadence entirely and listed together in a trailing **"More headlines"** block
+(`splitForHeadlines` + `moreHeadlinesBlock` in `feed_pattern.dart`) — so image
+cards never have a lone text row wedged between them. Image-bearing stories keep
+the exact same row planning / video interleave. The push-notification landings
+(`/story`, `/digest`) and cluster "Full coverage" do **NOT** pool — they keep
+their LOCKED layout and still render no-photo stories inline via `ListCard`.
+`planFeedRows` itself is unchanged (landings depend on it). The web is left as-is
+(owner ruling 2026-12-05: app-first, don't let the web dilute the app).
 
 ## Architecture
 ```

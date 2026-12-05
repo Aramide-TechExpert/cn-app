@@ -305,23 +305,35 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
                         ? const <Article>[]
                         : (ref.watch(videoPoolProvider).valueOrNull ??
                             const <Article>[]);
+                    // STANDING ORDER: pool no-photo stories out of the cadence
+                    // into a trailing "More headlines" block (they never sit
+                    // among/above the big image cards). Image-bearing stories
+                    // keep the exact same row planning + video interleave.
+                    final split = splitForHeadlines(items);
+                    final imageless = split.imageless;
                     final rows =
-                        _interleaveVideos(planFeedRows(items), pool);
+                        _interleaveVideos(planFeedRows(split.withImage), pool);
+                    final headlineSlot = imageless.isNotEmpty ? 1 : 0;
                     return SliverList.builder(
-                      itemCount: rows.length + 1,
+                      itemCount: rows.length + headlineSlot + 1,
                       itemBuilder: (context, i) {
-                        if (i == rows.length) return loader();
-                        final row = rows[i];
-                        return FadeSlideIn(
-                          key: ValueKey(row.first.id),
-                          child: row.length == 2
-                              ? feedPairRow(context, row)
-                              : newsFeedCard(i, row.first,
-                                  // Grey band ONLY between two stacked big
-                                  // image cards.
-                                  flushBelow: newsFeedFlushBelow(rows, i),
-                                  videoOk: _videoOk.contains(row.first.id)),
-                        );
+                        if (i < rows.length) {
+                          final row = rows[i];
+                          return FadeSlideIn(
+                            key: ValueKey(row.first.id),
+                            child: row.length == 2
+                                ? feedPairRow(context, row)
+                                : newsFeedCard(i, row.first,
+                                    // Grey band ONLY between two stacked big
+                                    // image cards.
+                                    flushBelow: newsFeedFlushBelow(rows, i),
+                                    videoOk: _videoOk.contains(row.first.id)),
+                          );
+                        }
+                        if (headlineSlot == 1 && i == rows.length) {
+                          return moreHeadlinesBlock(context, imageless);
+                        }
+                        return loader();
                       },
                     );
                 }

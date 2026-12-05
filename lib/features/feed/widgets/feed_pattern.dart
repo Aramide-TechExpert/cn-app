@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../models/article.dart';
+import '../../../theme/app_theme.dart';
 import '../../../theme/tokens.dart';
 import 'card_variants.dart';
 import 'magazine_card.dart';
@@ -60,6 +61,48 @@ Widget feedCard(int i, Article a,
           ? SplitCard(article: a, imageRight: true)
           : ListCard(article: a);
   }
+}
+
+/// STANDING ORDER (owner 2026-12-05): split feed items for the "More headlines"
+/// treatment — image-bearing stories flow through the normal card cadence; a
+/// no-photo story is NEVER left among/above the big image cards, it's pooled
+/// out into a trailing [moreHeadlinesBlock]. Used ONLY by the browsing feeds
+/// (Home "Latest", Feed tab mixed view). The push-notification landings
+/// (/story, /digest) and cluster "Full coverage" keep their LOCKED layout and
+/// do NOT call this — they still render no-photo stories inline via ListCard.
+({List<Article> withImage, List<Article> imageless}) splitForHeadlines(
+    List<Article> items) {
+  final withImage = <Article>[];
+  final imageless = <Article>[];
+  for (final a in items) {
+    (a.hasImage ? withImage : imageless).add(a);
+  }
+  return (withImage: withImage, imageless: imageless);
+}
+
+/// The pooled "More headlines" block: a titled section listing no-photo stories
+/// as T1 [ListCard]s. Drop it in as a single trailing item in a feed's sliver
+/// list (before the loader). An empty list renders nothing.
+Widget moreHeadlinesBlock(BuildContext context, List<Article> items) {
+  if (items.isEmpty) return const SizedBox.shrink();
+  final c = context.colors;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.sm),
+        child: Row(children: [
+          Icon(Icons.subject_rounded, size: 18, color: c.textSecondary),
+          const SizedBox(width: 8),
+          Text('More headlines',
+              style: AppText.bodyStrong.copyWith(color: c.text)),
+        ]),
+      ),
+      Divider(height: 1, thickness: 1, color: c.border),
+      for (final a in items) ListCard(article: a),
+    ],
+  );
 }
 
 /// Plan stories into rows — the News Feed's structural rhythm: mostly single
