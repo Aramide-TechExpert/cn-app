@@ -34,10 +34,23 @@ Widget _brandedCover(BuildContext context, Article a) {
         colors: [top, bottom],
       ),
     ),
-    child: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    child: Stack(fit: StackFit.expand, children: [
+      // soft corner sheen so the tile reads as designed, not empty
+      // (mirrors the web OptimizedImage fallback for cross-platform parity)
+      DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment.topLeft,
+            radius: 1.1,
+            colors: [Colors.white.withValues(alpha: 0.16), Colors.transparent],
+            stops: const [0.0, 0.6],
+          ),
+        ),
+      ),
+      Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
           Text(initialOf(a.source),
               style: const TextStyle(
                   color: Colors.white,
@@ -58,8 +71,9 @@ Widget _brandedCover(BuildContext context, Article a) {
                     letterSpacing: 0.3)),
           ),
         ],
+        ),
       ),
-    ),
+    ]),
   );
 }
 
