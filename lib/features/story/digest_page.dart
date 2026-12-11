@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show DioException;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -33,6 +34,9 @@ class _DigestPageState extends ConsumerState<DigestPage> {
   final _scroll = ScrollController();
   List<Article>? _articles;
   bool _loading = true;
+  // Non-null when we got nothing AND couldn't reach the server (timeout/offline)
+  // — a retryable connection error, distinct from "all stories purged" (_empty).
+  Object? _loadError;
 
   @override
   void initState() {
@@ -47,7 +51,10 @@ class _DigestPageState extends ConsumerState<DigestPage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     final ids = widget.ids
         .split(',')
         .map((s) => s.trim())
@@ -55,19 +62,27 @@ class _DigestPageState extends ConsumerState<DigestPage> {
         .take(10)
         .toList();
     final api = ref.read(apiClientProvider);
-    // Fetch in parallel; a purged story simply drops off the list.
+    Object? netError;
+    // Fetch in parallel; a purged story (404) simply drops off the list, but a
+    // failure to REACH the server (no response) is remembered so we can show a
+    // retryable connection error instead of the misleading "stories purged".
     final results = await Future.wait(
       ids.map((id) async {
         try {
           return await api.article(id);
+        } on DioException catch (e) {
+          if (e.response == null) netError = e;
+          return null;
         } catch (_) {
           return null;
         }
       }),
     );
     if (!mounted) return;
+    final arts = results.whereType<Article>().toList();
     setState(() {
-      _articles = results.whereType<Article>().toList();
+      _articles = arts;
+      _loadError = (arts.isEmpty && netError != null) ? netError : null;
       _loading = false;
     });
   }
@@ -85,10 +100,12 @@ class _DigestPageState extends ConsumerState<DigestPage> {
       body: RefreshIndicator.adaptive(
         onRefresh: _load,
         child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : articles.isEmpty
-                ? _empty(c)
-                : _feed(context, c, articles),
+            ? _loadingView(c)
+            : _loadError != null
+                ? _connectionError(c)
+                : articles.isEmpty
+                    ? _empty(c)
+                    : _feed(context, c, articles),
       ),
     );
   }
@@ -128,6 +145,58 @@ class _DigestPageState extends ConsumerState<DigestPage> {
           SliverToBoxAdapter(child: moreHeadlinesBlock(context, imageless)),
         const SliverToBoxAdapter(
           child: SizedBox(height: AppSpace.xl),
+        ),
+      ],
+    );
+  }
+
+  // Keep the branded header on screen while loading — a bare spinner on a white
+  // Scaffold read as a "blank" screen on a slow connection.
+  Widget _loadingView(NewsSignalColors c) {
+    return CustomScrollView(
+      slivers: [
+        landingHeader(context, eyebrow: 'Fresh', title: 'Fresh Stories'),
+        const SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ],
+    );
+  }
+
+  // Couldn't reach the server (timeout/offline) — retryable. Distinct from
+  // _empty (the stories themselves are genuinely gone).
+  Widget _connectionError(NewsSignalColors c) {
+    return CustomScrollView(
+      slivers: [
+        landingHeader(context, eyebrow: 'Fresh', title: 'Fresh Stories'),
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.wifi_off_rounded, size: 40, color: c.textFaint),
+                  const SizedBox(height: AppSpace.md),
+                  Text("Couldn't load these stories.",
+                      textAlign: TextAlign.center,
+                      style: AppText.headline.copyWith(color: c.text)),
+                  const SizedBox(height: AppSpace.sm),
+                  Text('Check your connection and try again.',
+                      textAlign: TextAlign.center,
+                      style: AppText.body.copyWith(color: c.textSecondary)),
+                  const SizedBox(height: AppSpace.lg),
+                  FilledButton(
+                    onPressed: _load,
+                    style: FilledButton.styleFrom(backgroundColor: c.brand),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ],
     );

@@ -14,8 +14,11 @@ class ApiClient {
       : _dio = dio ??
             Dio(BaseOptions(
               baseUrl: Config.apiBase,
-              connectTimeout: const Duration(seconds: 15),
-              receiveTimeout: const Duration(seconds: 20),
+              // Generous on mobile: flaky WiFi/cellular + a cold serverless
+              // backend can take >15s to establish. Too-tight timeouts turned
+              // a slow connection into a hard "Couldn't load" / blank landing.
+              connectTimeout: const Duration(seconds: 30),
+              receiveTimeout: const Duration(seconds: 30),
               headers: {'Accept': 'application/json'},
             ));
 

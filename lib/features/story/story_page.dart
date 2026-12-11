@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show DioException;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -49,6 +50,9 @@ class _StoryPageState extends ConsumerState<StoryPage> {
   ({String id, String title, int sources})? _cluster;
   List<Article> _more = const [];
   bool _loading = true;
+  // Non-null when the hero fetch couldn't reach the server (timeout/offline) —
+  // distinct from a genuinely purged story (which returns a 404 → _missing).
+  Object? _loadError;
 
   @override
   void initState() {
@@ -63,12 +67,33 @@ class _StoryPageState extends ConsumerState<StoryPage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     Article? a;
     try {
       a = await ref.read(apiClientProvider).article(widget.id);
-    } catch (_) {
+    } on DioException catch (e) {
+      // No response = couldn't reach the server (timeout/offline) → retryable
+      // connection error. A response (e.g. 404) = the story is genuinely gone
+      // → fall through to the "left the fresh window" state.
+      if (e.response == null) {
+        if (!mounted) return;
+        setState(() {
+          _loadError = e;
+          _loading = false;
+        });
+        return;
+      }
       a = null;
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = e;
+        _loading = false;
+      });
+      return;
     }
     if (!mounted) return;
     setState(() {
@@ -118,10 +143,12 @@ class _StoryPageState extends ConsumerState<StoryPage> {
       body: RefreshIndicator.adaptive(
         onRefresh: _load,
         child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _article == null
-                ? _missing(c)
-                : _story(context, c, _article!),
+            ? _loadingView(c)
+            : _loadError != null
+                ? _connectionError(c)
+                : _article == null
+                    ? _missing(c)
+                    : _story(context, c, _article!),
       ),
     );
   }
@@ -241,6 +268,66 @@ class _StoryPageState extends ConsumerState<StoryPage> {
         // ── Bottom padding ──────────────────────────────────────────────────────
         const SliverToBoxAdapter(
           child: SizedBox(height: AppSpace.xl),
+        ),
+      ],
+    );
+  }
+
+  // Always keep the branded header on screen while loading — a bare spinner on
+  // a white Scaffold read as a "blank" screen on a slow connection.
+  Widget _loadingView(NewsSignalColors c) {
+    return CustomScrollView(
+      slivers: [
+        landingHeader(context, eyebrow: 'Top Story', title: 'Story'),
+        const SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ],
+    );
+  }
+
+  // Couldn't reach the server (timeout/offline) — retryable, with the publisher
+  // fallback if we have it. Distinct from _missing (story genuinely purged).
+  Widget _connectionError(NewsSignalColors c) {
+    return CustomScrollView(
+      slivers: [
+        landingHeader(context, eyebrow: 'Top Story', title: 'Story'),
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.wifi_off_rounded, size: 40, color: c.textFaint),
+                  const SizedBox(height: AppSpace.md),
+                  Text("Couldn't load this story.",
+                      textAlign: TextAlign.center,
+                      style: AppText.headline.copyWith(color: c.text)),
+                  const SizedBox(height: AppSpace.sm),
+                  Text('Check your connection and try again.',
+                      textAlign: TextAlign.center,
+                      style: AppText.body.copyWith(color: c.textSecondary)),
+                  const SizedBox(height: AppSpace.lg),
+                  FilledButton(
+                    onPressed: _load,
+                    style: FilledButton.styleFrom(backgroundColor: c.brand),
+                    child: const Text('Retry'),
+                  ),
+                  if (widget.fallbackLink != null &&
+                      widget.fallbackLink!.isNotEmpty) ...[
+                    const SizedBox(height: AppSpace.sm),
+                    TextButton(
+                      onPressed: () => openArticle(widget.fallbackLink),
+                      child: const Text('Read it on the publisher site'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ),
       ],
     );
