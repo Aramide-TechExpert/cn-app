@@ -14,8 +14,54 @@ import 'data/reading_history.dart';
 import 'data/refresh.dart';
 import 'utils/remote_settings.dart';
 
+/// Replace Flutter's default error box (a blank grey/white void in release) with
+/// a readable card. A render exception in any screen — notably the push-landing
+/// templates (StoryPage/DigestPage) — used to paint a white blank screen with no
+/// signal; now it shows a friendly message AND the error text so it can be
+/// screenshotted and diagnosed. Self-contained: it must NOT depend on the app
+/// theme/providers, since the theme may be exactly what failed.
+Widget _readableErrorWidget(FlutterErrorDetails details) {
+  return Directionality(
+    textDirection: TextDirection.ltr,
+    child: Container(
+      color: const Color(0xFF111418),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(24),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.report_gmailerrorred_rounded,
+                color: Color(0xFFE5484D), size: 40),
+            const SizedBox(height: 12),
+            const Text('This screen hit a snag.',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            const Text('Pull down to retry, or go back and reopen it.',
+                style: TextStyle(color: Color(0xFFB4BCC6), fontSize: 14)),
+            const SizedBox(height: 16),
+            SelectableText(
+              details.exceptionAsString(),
+              style: const TextStyle(
+                  color: Color(0xFF8A929C), fontSize: 11, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Never show a blank white/grey screen on a render exception — render a
+  // readable error card instead (see _readableErrorWidget).
+  ErrorWidget.builder = _readableErrorWidget;
 
   await ReadingHistory.init();
 
