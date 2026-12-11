@@ -21,6 +21,7 @@ import 'features/onboarding/onboarding_page.dart';
 import 'features/onboarding/setup_flow_page.dart';
 import 'features/personalization/interests_page.dart';
 import 'features/personalization/watchlists_page.dart';
+import 'features/rewards/rewards_page.dart';
 import 'features/saved/saved_page.dart';
 import 'features/search/search_page.dart';
 import 'features/settings/settings_page.dart';
@@ -107,6 +108,14 @@ final router = GoRouter(
         StatefulShellBranch(
           routes: [
             GoRoute(path: '/briefing', builder: (_, __) => const BriefingPage()),
+          ],
+        ),
+        // Rewards tab (index 5) — reader points / missions / redeem. Keep this
+        // last and in lock-step with the 6th entry in kAppNavDestinations /
+        // kAppNavRoutes (app_bottom_nav.dart): branch order === footer order.
+        StatefulShellBranch(
+          routes: [
+            GoRoute(path: '/rewards', builder: (_, __) => const RewardsPage()),
           ],
         ),
       ],

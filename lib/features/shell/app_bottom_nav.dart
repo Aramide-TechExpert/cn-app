@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../theme/tokens.dart';
 
-/// The five footer tabs — the SINGLE source of truth for the bottom bar.
+/// The footer tabs — the SINGLE source of truth for the bottom bar.
 /// Both the real shell ([ScaffoldWithNav]) and the push-landing templates
 /// ([LandingBottomNav]) render from this list so they can never diverge.
 const List<NavigationDestination> kAppNavDestinations = [
@@ -32,6 +32,11 @@ const List<NavigationDestination> kAppNavDestinations = [
     selectedIcon: Icon(Icons.newspaper),
     label: 'Briefing',
   ),
+  NavigationDestination(
+    icon: Icon(Icons.card_giftcard_outlined),
+    selectedIcon: Icon(Icons.card_giftcard),
+    label: 'Rewards',
+  ),
 ];
 
 /// Tab index → shell route. Kept in lockstep with [kAppNavDestinations].
@@ -41,6 +46,7 @@ const List<String> kAppNavRoutes = [
   '/stack', // Reel
   '/clusters', // Clusters
   '/briefing', // Briefing
+  '/rewards', // Rewards
 ];
 
 /// Footer bar for the push-landing templates (StoryPage / DigestPage). The

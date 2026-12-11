@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../theme/tokens.dart';
 import 'app_bottom_nav.dart';
 
-/// Bottom-tab shell host for the 5-tab IA. Driven by go_router's
+/// Bottom-tab shell host for the 6-tab IA (Home · Feed · Reel · Clusters ·
+/// Briefing · Rewards). Driven by go_router's
 /// [StatefulNavigationShell] so each tab keeps its own navigation stack.
 class ScaffoldWithNav extends StatelessWidget {
   const ScaffoldWithNav({super.key, required this.navigationShell});
@@ -30,7 +31,7 @@ class ScaffoldWithNav extends StatelessWidget {
         ),
         backgroundColor: c.bgElevated,
         // Shared with the push-landing footer (app_bottom_nav.dart) so the two
-        // bars can never diverge.
+        // bars can never diverge. Rewards lives there as the 6th destination.
         destinations: kAppNavDestinations,
       ),
     );
