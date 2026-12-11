@@ -3,6 +3,7 @@ import '../config.dart';
 import '../models/article.dart';
 import '../models/briefing.dart';
 import '../models/cluster.dart';
+import '../models/rewards.dart';
 import '../models/stats.dart';
 import '../models/widgets_data.dart';
 
@@ -224,6 +225,36 @@ class ApiClient {
     final page = await feed(
         category: slug, limit: limit, sources: sources, regions: regions);
     return page.items;
+  }
+
+  /// Reader-rewards summary (balance, missions, funded offers, redemption
+  /// history) for the signed-in user. Requires the Supabase bearer token —
+  /// the reward tables are server-only (RLS denies direct client access).
+  Future<RewardsSummary> rewards(String jwt) async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/rewards',
+      options: Options(headers: {'Authorization': 'Bearer $jwt'}),
+    );
+    return RewardsSummary.fromJson(res.data ?? const {});
+  }
+
+  /// Request a pending redemption for a funded offer. Returns the server
+  /// error code ('offer_unavailable' | 'insufficient_points') on a 409, or
+  /// null on success.
+  Future<String?> requestRedemption(String jwt, String offerId) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '/rewards/redemptions',
+        data: {'offerId': offerId},
+        options: Options(headers: {'Authorization': 'Bearer $jwt'}),
+      );
+      return null;
+    } on DioException catch (e) {
+      final msg = (e.response?.data is Map)
+          ? (e.response!.data as Map)['error']?.toString()
+          : null;
+      return msg ?? 'request_failed';
+    }
   }
 
   /// Batch fetch by DB uuid (used by Saved) — one request for all bookmarks.
