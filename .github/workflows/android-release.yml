@@ -56,7 +56,7 @@ jobs:
             --build-name=1.0.${{ github.run_number }} \
             --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
             --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }} \
-            --dart-define=API_BASE=${{ secrets.API_BASE || 'https://clustez-mu.vercel.app/api/v1' }}
+            --dart-define=API_BASE=${{ secrets.API_BASE || 'https://clusternews-api.constantserviceus.workers.dev/api/v1' }}
 
       - name: Verify signature is the upload key (not debug)
         run: |

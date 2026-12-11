@@ -8,9 +8,12 @@ class Config {
       String.fromEnvironment('SUPABASE_ANON_KEY');
   static const String apiBase = String.fromEnvironment(
     'API_BASE',
-    // New Vercel account (old clustez.vercel.app paused 2026-06-12).
-    // Stable production alias of the arahm-s-projects/clustez deployment.
-    defaultValue: 'https://clustez-mu.vercel.app/api/v1',
+    // Cloudflare Worker relay in front of the Vercel backend. Some ISPs have a
+    // Path-MTU black hole to Vercel's *.vercel.app anycast IPs (small packets
+    // pass, real HTTPS payloads are silently dropped → timeouts / blank feed);
+    // Cloudflare's edge is reachable on those networks and relays to Vercel.
+    // Origin + deploy steps: clustez repo deploy/cloudflare-relay/.
+    defaultValue: 'https://clusternews-api.constantserviceus.workers.dev/api/v1',
   );
 
   /// Google OAuth clients for NATIVE in-app sign-in (signInWithIdToken — no
