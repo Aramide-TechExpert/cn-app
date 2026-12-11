@@ -17,7 +17,7 @@ Add **repository secrets** (Settings → Secrets and variables → Actions):
 | --- | --- |
 | `SUPABASE_URL` | `https://rrxqvbpgfpaesitmgonc.supabase.co` |
 | `SUPABASE_ANON_KEY` | the anon key (client-safe; also in local `env.json`) |
-| `API_BASE` | `https://clustez.vercel.app/api/v1` (optional — has a default) |
+| `API_BASE` | `https://clustez-mu.vercel.app/api/v1` (optional — has a default) |
 
 ## Use it
 - **Push to `main`** → CI runs. Read the **`diagnostics`** artifact
