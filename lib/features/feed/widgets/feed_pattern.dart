@@ -88,6 +88,29 @@ Widget feedCard(int i, Article a,
 Widget moreHeadlinesBlock(BuildContext context, List<Article> items) {
   if (items.isEmpty) return const SizedBox.shrink();
   final c = context.colors;
+  // No-photo stories are text-only, so they pack two-per-row (a "two in one"
+  // grid) rather than each eating a full-width card. A vertical hairline splits
+  // the pair; a horizontal hairline splits the rows.
+  final rows = <Widget>[];
+  for (var i = 0; i < items.length; i += 2) {
+    final a = items[i];
+    final b = i + 1 < items.length ? items[i + 1] : null;
+    rows.add(IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: ListCard(article: a, compact: true)),
+          Container(width: 1, color: c.border),
+          Expanded(
+            child: b != null
+                ? ListCard(article: b, compact: true)
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    ));
+    rows.add(Divider(height: 1, thickness: 1, color: c.border));
+  }
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -102,7 +125,7 @@ Widget moreHeadlinesBlock(BuildContext context, List<Article> items) {
         ]),
       ),
       Divider(height: 1, thickness: 1, color: c.border),
-      for (final a in items) ListCard(article: a),
+      ...rows,
     ],
   );
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../utils/remote_settings.dart';
+import '../../utils/format.dart' show friendlyError;
 import '../../data/dismissed_controller.dart';
 import '../../data/news_feed_controller.dart';
 import '../../data/source_signals.dart';
@@ -225,7 +226,7 @@ class _DiscoverPageState extends ConsumerState<DiscoverPage> {
                 child: Center(
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpace.x2),
-                    child: Text("Couldn't load the feed.\n$e",
+                    child: Text("Couldn't load the feed.\n${friendlyError(e)}",
                         textAlign: TextAlign.center,
                         style: AppText.body.copyWith(color: c.textSecondary)),
                   ),

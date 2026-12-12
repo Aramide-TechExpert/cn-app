@@ -89,8 +89,6 @@ class MagazineCard extends ConsumerWidget {
                     ],
                     const SizedBox(height: AppSpace.sm),
                     SourceLine(article: article),
-                    const SizedBox(height: AppSpace.md),
-                    EngagementBar(article: article),
                   ],
                 ),
               ),

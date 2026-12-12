@@ -8,6 +8,7 @@ import '../../data/auth_controller.dart' show currentUserProvider, preferencesCu
 import '../../data/discover_controller.dart'
     show statsProvider, clustersProvider, widgetsDataProvider;
 import '../../data/dismissed_controller.dart';
+import '../../utils/format.dart' show friendlyError;
 import '../../data/feed_controller.dart';
 import '../../data/news_feed_controller.dart'
     show videoPoolProvider, sourcesProvider;
@@ -176,7 +177,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       body: feed.when(
         loading: () => const Center(child: CircularProgressIndicator.adaptive()),
         error: (e, _) =>
-            _ErrorView(message: e.toString(), onRetry: controller.refresh),
+            _ErrorView(message: friendlyError(e), onRetry: controller.refresh),
         data: (allItems) {
           // Drop "not interested" stories, and keep NASA's obscure
           // astronomy/space-object posts off Home (they read as noise here).

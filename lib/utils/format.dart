@@ -87,3 +87,19 @@ int hueFromString(String? seed) {
   }
   return h;
 }
+
+/// Maps any thrown error (Dio timeouts, socket failures, etc.) to a short,
+/// user-facing line — never leak raw exception text ("DioException …") to the UI.
+String friendlyError(Object? e) {
+  final s = e?.toString().toLowerCase() ?? '';
+  if (s.contains('timeout') ||
+      s.contains('socketexception') ||
+      s.contains('failed host lookup') ||
+      s.contains('connection') ||
+      s.contains('network') ||
+      s.contains('unreachable') ||
+      s.contains('handshake')) {
+    return 'Check your connection and try again.';
+  }
+  return 'Something went wrong. Pull down to refresh.';
+}

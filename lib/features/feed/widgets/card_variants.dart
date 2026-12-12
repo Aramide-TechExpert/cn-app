@@ -239,8 +239,6 @@ class DefaultCard extends ConsumerWidget {
                   ],
                   const SizedBox(height: AppSpace.sm),
                   SourceLine(article: article),
-                  const SizedBox(height: AppSpace.md),
-                  EngagementBar(article: article),
                 ],
               ),
             ),
@@ -301,8 +299,6 @@ class WideCard extends ConsumerWidget {
                   ],
                   const SizedBox(height: AppSpace.sm),
                   SourceLine(article: article),
-                  const SizedBox(height: AppSpace.md),
-                  EngagementBar(article: article),
                 ],
               ),
             ),
@@ -474,8 +470,6 @@ class VideoCard extends ConsumerWidget {
               ],
               const SizedBox(height: AppSpace.sm),
               SourceLine(article: article),
-              const SizedBox(height: AppSpace.md),
-              EngagementBar(article: article),
             ],
           ),
         ),
@@ -485,59 +479,69 @@ class VideoCard extends ConsumerWidget {
   }
 }
 
-/// LIST — compact inline item, no image: signals + title + source.
+/// LIST — the T1 text card for a no-photo story: real source logo + name on the
+/// left, impact + trust badges pinned to the RIGHT, title, (blurb), meta.
+/// [compact] = the dense 2-up grid cell (no blurb, no divider, fills its column)
+/// used by the pooled "More headlines" block; the full variant is full-width.
 class ListCard extends ConsumerWidget {
-  const ListCard({super.key, required this.article});
+  const ListCard({super.key, required this.article, this.compact = false});
   final Article article;
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    return Column(children: [
-      InkWell(
-        onTap: () => openArticle(article.sourceUrl, track: article),
-        onLongPress: () => showArticleActions(context, ref, article),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.lg, vertical: AppSpace.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // T1 text-card header: source-tinted chip + name (the colour
-              // anchor a no-photo story would otherwise get from its thumbnail).
-              Row(children: [
-                SourceChip(source: article.source, size: 22),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(article.source,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.bodyStrong
-                          .copyWith(color: c.text, fontSize: 13)),
-                ),
-              ]),
-              const SizedBox(height: 8),
-              SignalRow(article: article),
-              const SizedBox(height: 6),
-              Text(article.title,
+    final card = InkWell(
+      onTap: () => openArticle(article.sourceUrl, track: article),
+      onLongPress: () => showArticleActions(context, ref, article),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+            horizontal: compact ? AppSpace.md : AppSpace.lg,
+            vertical: AppSpace.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header: the REAL publisher logo (favicon, monogram fallback) +
+            // name on the left; impact + trust pinned to the right.
+            Row(children: [
+              SourceFavicon(
+                  url: article.sourceUrl, source: article.source, size: 18),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(article.source,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.bodyStrong
+                        .copyWith(color: c.text, fontSize: 12.5)),
+              ),
+              const SizedBox(width: 6),
+              ImpactBadge(impact: article.impact),
+              if ((article.trustScore ?? 0) > 0) ...[
+                const SizedBox(width: 4),
+                TrustPill(score: article.trustScore),
+              ],
+            ]),
+            const SizedBox(height: 8),
+            Text(article.title,
+                maxLines: compact ? 3 : 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.bodyStrong.copyWith(color: c.text)),
+            if (!compact && article.blurb != null) ...[
+              const SizedBox(height: 4),
+              Text(article.blurb!,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.bodyStrong.copyWith(color: c.text)),
-              if (article.blurb != null) ...[
-                const SizedBox(height: 4),
-                Text(article.blurb!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.body.copyWith(color: c.textSecondary)),
-              ],
-              const SizedBox(height: 6),
-              SourceLine(article: article, showReadTime: true, showSource: false),
+                  style: AppText.body.copyWith(color: c.textSecondary)),
             ],
-          ),
+            const SizedBox(height: 6),
+            SourceLine(article: article, showReadTime: true, showSource: false),
+          ],
         ),
       ),
-      _divider(context),
-    ]);
+    );
+    // Compact grid cell: no divider/outer column — the 2-up grid draws its own.
+    if (compact) return card;
+    return Column(children: [card, _divider(context)]);
   }
 }
 
