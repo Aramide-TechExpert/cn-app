@@ -9,6 +9,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../../utils/interleave.dart' show throttleVideoCards;
 import '../feed/widgets/card_extras.dart' show FadeSlideIn;
+import '../feed/widgets/feed_filters.dart';
 import '../feed/widgets/feed_pattern.dart';
 import '../shell/app_bottom_nav.dart' show LandingBottomNav;
 import 'landing_header.dart';
@@ -37,6 +38,9 @@ class _DigestPageState extends ConsumerState<DigestPage> {
   // Non-null when we got nothing AND couldn't reach the server (timeout/offline)
   // — a retryable connection error, distinct from "all stories purged" (_empty).
   Object? _loadError;
+  // View layout (same options as the Feed). No time filter: the digest is a
+  // FIXED set of pushed stories, so "past hour/week" has nothing to narrow.
+  FeedView _view = FeedView.mixed;
 
   @override
   void initState() {
@@ -119,28 +123,39 @@ class _DigestPageState extends ConsumerState<DigestPage> {
     final split = splitForHeadlines(articles);
     final imageless = split.imageless;
     final rows = planFeedRows(split.withImage);
+    // Mixed = the LOCKED Feed rhythm. Magazine/Grid/List render the image group
+    // through the shared feedViewSliver.
+    final mixed = _view == FeedView.mixed;
 
     return CustomScrollView(
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
       slivers: [
         landingHeader(context,
-            eyebrow: '${articles.length} ${articles.length == 1 ? 'story' : 'stories'}',
-            title: 'Fresh Stories'),
-        SliverList.builder(
-          itemCount: rows.length,
-          itemBuilder: (context, i) {
-            final row = rows[i];
-            return FadeSlideIn(
-              key: ValueKey(row.first.id),
-              child: row.length == 2
-                  ? feedPairRow(context, row)
-                  : newsFeedCard(i, row.first,
-                      flushBelow: newsFeedFlushBelow(rows, i),
-                      videoOk: videoOk.contains(row.first.id)),
-            );
-          },
-        ),
+            eyebrow:
+                '${articles.length} ${articles.length == 1 ? 'story' : 'stories'}',
+            title: 'Fresh Stories',
+            actions: [
+              FeedViewButton(
+                  current: _view, onSelected: (v) => setState(() => _view = v)),
+            ]),
+        if (mixed)
+          SliverList.builder(
+            itemCount: rows.length,
+            itemBuilder: (context, i) {
+              final row = rows[i];
+              return FadeSlideIn(
+                key: ValueKey(row.first.id),
+                child: row.length == 2
+                    ? feedPairRow(context, row)
+                    : newsFeedCard(i, row.first,
+                        flushBelow: newsFeedFlushBelow(rows, i),
+                        videoOk: videoOk.contains(row.first.id)),
+              );
+            },
+          )
+        else
+          feedViewSliver(_view, split.withImage),
         if (imageless.isNotEmpty)
           SliverToBoxAdapter(child: moreHeadlinesBlock(context, imageless)),
         const SliverToBoxAdapter(

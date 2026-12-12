@@ -13,6 +13,7 @@ import '../../utils/link_out.dart';
 import '../../utils/source_regions.dart' show activeScopes;
 import '../feed/widgets/card_extras.dart' show FadeSlideIn;
 import '../feed/widgets/card_variants.dart' show CompactCard;
+import '../feed/widgets/feed_filters.dart';
 import '../feed/widgets/feed_pattern.dart';
 import '../shell/app_bottom_nav.dart' show LandingBottomNav;
 import 'landing_header.dart';
@@ -53,6 +54,10 @@ class _StoryPageState extends ConsumerState<StoryPage> {
   // Non-null when the hero fetch couldn't reach the server (timeout/offline) —
   // distinct from a genuinely purged story (which returns a 404 → _missing).
   Object? _loadError;
+  // Landing filters (owner 2026-12-12): view layout (same as the Feed) + a time
+  // window on "More News". Mixed keeps the locked slider+pairs layout.
+  FeedView _view = FeedView.mixed;
+  String? _since;
 
   @override
   void initState() {
@@ -105,7 +110,12 @@ class _StoryPageState extends ConsumerState<StoryPage> {
       final cluster = await ref.read(apiClientProvider).clusterForArticle(dbId);
       if (mounted && cluster != null) setState(() => _cluster = cluster);
     }
-    // More news: user's personalised feed, minus this story.
+    await _loadMore();
+  }
+
+  /// "More News" = the user's personalised feed (minus this story), honouring
+  /// the landing's time filter. Re-run on its own when the user changes [_since].
+  Future<void> _loadMore() async {
     try {
       final meta = ref.read(currentUserProvider)?.userMetadata;
       final scopeSegments =
@@ -115,14 +125,16 @@ class _StoryPageState extends ConsumerState<StoryPage> {
           .toList();
       final page = await ref.read(apiClientProvider).feed(
             limit: 14,
+            since: _since,
             region: scopeSegments.isEmpty ? 'Worldwide' : null,
             regions: scopeSegments,
             sources: favs,
           );
       if (!mounted) return;
+      final aid = _article?.id;
       setState(() {
         _more = page.items
-            .where((m) => m.id != a?.id)
+            .where((m) => m.id != aid)
             .take(10)
             .cast<Article>()
             .toList();
@@ -179,17 +191,30 @@ class _StoryPageState extends ConsumerState<StoryPage> {
           k, k + 2 > restMore.length ? restMore.length : k + 2));
     }
 
+    // Mixed = the LOCKED layout (slider + 2-up pairs). The other views render
+    // the image-bearing "More News" through the shared feedViewSliver instead.
+    final mixed = _view == FeedView.mixed;
+
     return CustomScrollView(
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
       slivers: [
-        landingHeader(context, eyebrow: 'Top Story', title: a.source),
+        landingHeader(context, eyebrow: 'Top Story', title: a.source, actions: [
+          FeedViewButton(
+              current: _view, onSelected: (v) => setState(() => _view = v)),
+          FeedTimeButton(
+              since: _since,
+              onChanged: (v) {
+                setState(() => _since = v);
+                _loadMore();
+              }),
+        ]),
         SliverList(
           delegate: SliverChildListDelegate([
             // ── 1. Big hero — the pushed story as the focal card (index 0) ──────
             FadeSlideIn(
               child: newsFeedCard(0, a,
-                  flushBelow: sliderItems.isNotEmpty || _cluster != null,
+                  flushBelow: (mixed && sliderItems.isNotEmpty) || _cluster != null,
                   videoOk: videoOk.contains(a.id)),
             ),
 
@@ -202,8 +227,8 @@ class _StoryPageState extends ConsumerState<StoryPage> {
               ),
             ],
 
-            // ── 3. "More News" horizontal slider (homepage Trending style) ──────
-            if (sliderItems.isNotEmpty) ...[
+            // ── 3. "More News" horizontal slider — MIXED view only ──────────────
+            if (mixed && sliderItems.isNotEmpty) ...[
               const SizedBox(height: AppSpace.lg),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -228,10 +253,8 @@ class _StoryPageState extends ConsumerState<StoryPage> {
           ]),
         ),
 
-        // ── 4. Remainder — 2-up compact pairs (small Feed-page cards) ───────────
-        // No trailing big cover card: each row is two small cards side by side
-        // (owner spec 2026-11-27). A lone odd item sits as a single compact card.
-        if (restPairs.isNotEmpty) ...[
+        // ── 4a. MIXED — remainder as 2-up compact pairs (locked layout) ─────────
+        if (mixed && restPairs.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -259,6 +282,19 @@ class _StoryPageState extends ConsumerState<StoryPage> {
               );
             },
           ),
+        ],
+
+        // ── 4b. Magazine / Grid / List — all image "More News" in the chosen view
+        if (!mixed && imageMore.isNotEmpty) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.md),
+              child: Text('More News',
+                  style: AppText.headline.copyWith(color: c.text)),
+            ),
+          ),
+          feedViewSliver(_view, imageMore),
         ],
 
         // ── 5. "More headlines" — pooled no-photo stories as T1 text rows ───────

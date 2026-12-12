@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../utils/remote_settings.dart';
 import '../../utils/format.dart' show friendlyError;
+import '../feed/widgets/feed_filters.dart' show FeedView;
 import '../../data/dismissed_controller.dart';
 import '../../data/news_feed_controller.dart';
 import '../../data/source_signals.dart';
@@ -18,8 +19,6 @@ import '../../models/article.dart';
 import '../shell/app_drawer.dart';
 
 /// Feed layout the user can switch between (mirrors the web view options).
-enum FeedView { mixed, magazine, grid, list }
-
 /// News Feed — the filterable article stream (category · sort · impact),
 /// mirroring the web feed. Full-width square cards.
 class DiscoverPage extends ConsumerStatefulWidget {

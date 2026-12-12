@@ -49,6 +49,16 @@ landing_header.dart`) — a brand-coloured eyebrow over a bold title + search
 action, so each landing reads as "occupied" like the Home/Feed tabs, not a bare
 back button. Never hand-roll a `SliverAppBar` on a landing.
 
+**Filters (owner 2026-12-12):** both landings carry the shared `FeedViewButton`
+(Mixed/Magazine/Grid/List) in the header, reusing `feedViewSliver`
+(`lib/features/feed/widgets/feed_filters.dart`) — **Mixed keeps each landing's
+LOCKED layout** (single: slider+pairs; digest: planFeedRows); the other views
+render the image group through `feedViewSliver`. The single landing ALSO carries
+`FeedTimeButton` (re-queries "More News" via `_loadMore(since:)`); the **digest
+has NO time filter** (it's a fixed pushed set — nothing to narrow). `FeedView`
+lives in `feed_filters.dart` (NOT discover_page) so landings never import
+DiscoverPage. Enforced by `push_landing_template_test.dart`.
+
 - **Single push** → `/story/:id` → `StoryPage`, in order:
   0. **Header** — `landingHeader(eyebrow: 'Top Story', title: <source>)`
   1. **Big hero** — the story as `newsFeedCard(0)`, the focal card (NO

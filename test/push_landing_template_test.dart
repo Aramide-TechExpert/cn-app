@@ -54,6 +54,15 @@ void main() {
           reason: 'Pooled no-photo stories render in the trailing "More '
               'headlines" text block, never as large/placeholder cards.');
     });
+
+    test('exposes the Feed view + time filters (owner 2026-12-12)', () {
+      expect(src, contains('FeedViewButton('),
+          reason: 'The single landing must offer the Mixed/Magazine/Grid/List '
+              'view toggle (shared with the Feed).');
+      expect(src, contains('FeedTimeButton('),
+          reason: 'The single landing must offer the time filter — it '
+              're-queries "More News".');
+    });
   });
 
   group('Digest landing (DigestPage) is locked', () {
@@ -82,6 +91,14 @@ void main() {
       expect(src, contains('moreHeadlinesBlock('),
           reason: 'Pooled no-photo stories render in the trailing "More '
               'headlines" text block, like the Feed tab.');
+    });
+
+    test('exposes the Feed view filter, but NO time filter (fixed set)', () {
+      expect(src, contains('FeedViewButton('),
+          reason: 'The digest must offer the view toggle.');
+      expect(src.contains('FeedTimeButton('), isFalse,
+          reason: 'The digest is a fixed pushed set — a time filter has nothing '
+              'to narrow, so it must NOT appear.');
     });
   });
 
