@@ -38,13 +38,25 @@ class _DigestPageState extends ConsumerState<DigestPage> {
   // Non-null when we got nothing AND couldn't reach the server (timeout/offline)
   // — a retryable connection error, distinct from "all stories purged" (_empty).
   Object? _loadError;
-  // View layout (same options as the Feed). No time filter: the digest is a
-  // FIXED set of pushed stories, so "past hour/week" has nothing to narrow.
+  // View layout (same options as the Feed). No time filter: the pushed GROUP is
+  // a fixed set, so "past hour/week" has nothing to narrow.
   FeedView _view = FeedView.mixed;
+  // Infinite personalised feed below the pushed group (owner 2026-12-12) — the
+  // digest is now a continuous Feed stream that scrolls forever + carries ads.
+  List<Article> _more = const [];
+  String? _cursor;
+  bool _hasMore = true;
+  bool _loadingMore = false;
 
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(() {
+      if (_scroll.hasClients &&
+          _scroll.position.pixels >= _scroll.position.maxScrollExtent - 600) {
+        _fetchFeed(append: true);
+      }
+    });
     _load();
   }
 
@@ -89,6 +101,37 @@ class _DigestPageState extends ConsumerState<DigestPage> {
       _loadError = (arts.isEmpty && netError != null) ? netError : null;
       _loading = false;
     });
+    if (arts.isNotEmpty) {
+      _cursor = null;
+      _hasMore = true;
+      await _fetchFeed();
+    }
+  }
+
+  /// The infinite personalised feed below the pushed group, paginated.
+  /// [append] loads the next page via the cursor; otherwise resets.
+  Future<void> _fetchFeed({bool append = false}) async {
+    if (append && (_loadingMore || !_hasMore)) return;
+    if (append && mounted) setState(() => _loadingMore = true);
+    try {
+      final page =
+          await ref.read(apiClientProvider).feed(limit: 15, cursor: append ? _cursor : null);
+      if (!mounted) return;
+      final seen = <String>{
+        ...(_articles ?? const <Article>[]).map((m) => m.id),
+        if (append) ..._more.map((m) => m.id),
+      };
+      final fresh =
+          page.items.where((m) => !seen.contains(m.id)).cast<Article>().toList();
+      setState(() {
+        _more = append ? [..._more, ...fresh] : fresh;
+        _cursor = page.nextCursor;
+        _hasMore = page.nextCursor != null;
+        _loadingMore = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingMore = false);
+    }
   }
 
   @override
@@ -114,17 +157,18 @@ class _DigestPageState extends ConsumerState<DigestPage> {
     );
   }
 
-  /// CustomScrollView matching the Feed page layout: pinned AppBar + slivers.
+  /// The digest landing = ONE continuous Feed-rhythm stream (owner 2026-12-12):
+  /// the pushed GROUP leads, then the personalised feed flows below it
+  /// infinitely (scroll-to-load-more) in the Feed-tab cadence. No-photo stories
+  /// pool into "More headlines" (standing order). AD-READY: interleave an ad row
+  /// into `rows` here when Phase-1 ads ship.
   Widget _feed(BuildContext context, NewsSignalColors c, List<Article> articles) {
-    final videoOk = throttleVideoCards(articles);
-    // STANDING ORDER: no-photo stories are pooled out of the cadence into a
-    // trailing "More headlines" block — exactly like the Feed tab — so the
-    // digest's lead card is always a large image card, never a no-photo one.
-    final split = splitForHeadlines(articles);
+    // The pushed group leads; the infinite feed continues below — one stream.
+    final combined = [...articles, ..._more];
+    final videoOk = throttleVideoCards(combined);
+    final split = splitForHeadlines(combined);
     final imageless = split.imageless;
     final rows = planFeedRows(split.withImage);
-    // Mixed = the LOCKED Feed rhythm. Magazine/Grid/List render the image group
-    // through the shared feedViewSliver.
     final mixed = _view == FeedView.mixed;
 
     return CustomScrollView(
@@ -158,8 +202,14 @@ class _DigestPageState extends ConsumerState<DigestPage> {
           feedViewSliver(_view, split.withImage),
         if (imageless.isNotEmpty)
           SliverToBoxAdapter(child: moreHeadlinesBlock(context, imageless)),
-        const SliverToBoxAdapter(
-          child: SizedBox(height: AppSpace.xl),
+        // Infinite-scroll loader / tail.
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
+            child: _hasMore
+                ? const Center(child: CircularProgressIndicator.adaptive())
+                : const SizedBox(height: AppSpace.lg),
+          ),
         ),
       ],
     );

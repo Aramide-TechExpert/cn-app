@@ -12,7 +12,6 @@ import '../../utils/interleave.dart' show throttleVideoCards;
 import '../../utils/link_out.dart';
 import '../../utils/source_regions.dart' show activeScopes;
 import '../feed/widgets/card_extras.dart' show FadeSlideIn;
-import '../feed/widgets/card_variants.dart' show CompactCard;
 import '../feed/widgets/feed_filters.dart';
 import '../feed/widgets/feed_pattern.dart';
 import '../shell/app_bottom_nav.dart' show LandingBottomNav;
@@ -49,19 +48,30 @@ class _StoryPageState extends ConsumerState<StoryPage> {
   final _scroll = ScrollController();
   Article? _article;
   ({String id, String title, int sources})? _cluster;
+  // The infinite personalised feed below the pushed story (owner 2026-12-12 —
+  // the landing is now one continuous Feed-rhythm stream, not a bespoke
+  // hero+slider+pairs template, so it scrolls forever and carries ad slots).
   List<Article> _more = const [];
+  String? _cursor;
+  bool _hasMore = true;
+  bool _loadingMore = false;
   bool _loading = true;
   // Non-null when the hero fetch couldn't reach the server (timeout/offline) —
   // distinct from a genuinely purged story (which returns a 404 → _missing).
   Object? _loadError;
-  // Landing filters (owner 2026-12-12): view layout (same as the Feed) + a time
-  // window on "More News". Mixed keeps the locked slider+pairs layout.
+  // Landing filters: view layout (same as the Feed) + a time window on the feed.
   FeedView _view = FeedView.mixed;
   String? _since;
 
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(() {
+      if (_scroll.hasClients &&
+          _scroll.position.pixels >= _scroll.position.maxScrollExtent - 600) {
+        _fetchFeed(append: true);
+      }
+    });
     _load();
   }
 
@@ -110,12 +120,17 @@ class _StoryPageState extends ConsumerState<StoryPage> {
       final cluster = await ref.read(apiClientProvider).clusterForArticle(dbId);
       if (mounted && cluster != null) setState(() => _cluster = cluster);
     }
-    await _loadMore();
+    _cursor = null;
+    _hasMore = true;
+    await _fetchFeed();
   }
 
-  /// "More News" = the user's personalised feed (minus this story), honouring
-  /// the landing's time filter. Re-run on its own when the user changes [_since].
-  Future<void> _loadMore() async {
+  /// The infinite feed under the pushed story: the user's personalised feed,
+  /// paginated. [append] loads the next page via the cursor; otherwise it
+  /// resets (first page / after a filter change). Honours the time filter.
+  Future<void> _fetchFeed({bool append = false}) async {
+    if (append && (_loadingMore || !_hasMore)) return;
+    if (append && mounted) setState(() => _loadingMore = true);
     try {
       final meta = ref.read(currentUserProvider)?.userMetadata;
       final scopeSegments =
@@ -124,22 +139,29 @@ class _StoryPageState extends ConsumerState<StoryPage> {
           .cast<String>()
           .toList();
       final page = await ref.read(apiClientProvider).feed(
-            limit: 14,
+            limit: 15,
+            cursor: append ? _cursor : null,
             since: _since,
             region: scopeSegments.isEmpty ? 'Worldwide' : null,
             regions: scopeSegments,
             sources: favs,
           );
       if (!mounted) return;
-      final aid = _article?.id;
+      final seen = <String?>{
+        _article?.id,
+        if (append) ..._more.map((m) => m.id),
+      };
+      final fresh =
+          page.items.where((m) => !seen.contains(m.id)).cast<Article>().toList();
       setState(() {
-        _more = page.items
-            .where((m) => m.id != aid)
-            .take(10)
-            .cast<Article>()
-            .toList();
+        _more = append ? [..._more, ...fresh] : fresh;
+        _cursor = page.nextCursor;
+        _hasMore = page.nextCursor != null;
+        _loadingMore = false;
       });
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) setState(() => _loadingMore = false);
+    }
   }
 
   @override
@@ -165,34 +187,20 @@ class _StoryPageState extends ConsumerState<StoryPage> {
     );
   }
 
-  /// The locked single-push template: big hero → Full Coverage (if clustered)
-  /// → horizontal "More News" slider (homepage Trending style) → dynamic
-  /// feed-rhythm cards for the remainder.
+  /// The single-push landing = ONE continuous Feed-rhythm stream (owner
+  /// 2026-12-12): the pushed story is the hero at the top, then the user's
+  /// personalised feed flows below it infinitely (scroll-to-load-more) in the
+  /// exact `planFeedRows` cadence of the Feed tab — no bespoke slider/pairs mix.
+  /// No-photo stories pool into "More headlines" (standing order). Mixed = the
+  /// Feed cadence; other views render the image feed via `feedViewSliver`.
+  /// AD-READY: when Phase-1 ads ship, interleave an ad row into `rows` here
+  /// (e.g. every ~6 rows) — the infinite stream is the placement surface.
   Widget _story(BuildContext context, NewsSignalColors c, Article a) {
     final videoOk = throttleVideoCards([a, ..._more]);
-    // STANDING ORDER: no-photo stories never fill the slider/pairs (where they'd
-    // show a lone placeholder tile) — they're pooled into a trailing "More
-    // headlines" text block. The slider + pairs are image-bearing only.
     final split = splitForHeadlines(_more);
     final imageMore = split.withImage;
     final noPhotoMore = split.imageless;
-    // First slice of More News becomes the horizontal slider; the rest renders
-    // as 2-up compact pairs (the Feed page's small side-by-side cards) — never
-    // a trailing big cover card (owner spec 2026-11-27).
-    const sliderCount = 8;
-    final sliderItems = imageMore.take(sliderCount).toList();
-    final restMore = imageMore.length > sliderCount
-        ? imageMore.skip(sliderCount).toList()
-        : <Article>[];
-    // Chunk the remainder into pairs so each row is two small cards.
-    final restPairs = <List<Article>>[];
-    for (var k = 0; k < restMore.length; k += 2) {
-      restPairs.add(restMore.sublist(
-          k, k + 2 > restMore.length ? restMore.length : k + 2));
-    }
-
-    // Mixed = the LOCKED layout (slider + 2-up pairs). The other views render
-    // the image-bearing "More News" through the shared feedViewSliver instead.
+    final rows = planFeedRows(imageMore);
     final mixed = _view == FeedView.mixed;
 
     return CustomScrollView(
@@ -205,105 +213,65 @@ class _StoryPageState extends ConsumerState<StoryPage> {
           FeedTimeButton(
               since: _since,
               onChanged: (v) {
-                setState(() => _since = v);
-                _loadMore();
+                setState(() {
+                  _since = v;
+                  _cursor = null;
+                  _hasMore = true;
+                });
+                _fetchFeed();
               }),
         ]),
-        SliverList(
-          delegate: SliverChildListDelegate([
-            // ── 1. Big hero — the pushed story as the focal card (index 0) ──────
-            FadeSlideIn(
-              child: newsFeedCard(0, a,
-                  flushBelow: (mixed && sliderItems.isNotEmpty) || _cluster != null,
-                  videoOk: videoOk.contains(a.id)),
-            ),
 
-            // ── 2. Full coverage (only when clustered) ──────────────────────────
-            if (_cluster != null) ...[
-              const SizedBox(height: AppSpace.md),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-                child: _fullCoverage(c, _cluster!),
-              ),
-            ],
-
-            // ── 3. "More News" horizontal slider — MIXED view only ──────────────
-            if (mixed && sliderItems.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.lg),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                    AppSpace.lg, 0, AppSpace.lg, AppSpace.md),
-                child: Text('More News',
-                    style: AppText.headline.copyWith(color: c.text)),
-              ),
-              SizedBox(
-                height: 248,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-                  itemCount: sliderItems.length,
-                  separatorBuilder: (_, __) =>
-                      const SizedBox(width: AppSpace.md),
-                  itemBuilder: (_, i) =>
-                      CompactCard(article: sliderItems[i], width: 220),
-                ),
-              ),
-            ],
-          ]),
+        // ── Hero — the pushed story (always at top; T1 card if it has no photo).
+        SliverToBoxAdapter(
+          child: FadeSlideIn(
+            child: newsFeedCard(0, a,
+                flushBelow: _cluster != null, videoOk: videoOk.contains(a.id)),
+          ),
         ),
 
-        // ── 4a. MIXED — remainder as 2-up compact pairs (locked layout) ─────────
-        if (mixed && restPairs.isNotEmpty) ...[
+        // ── Full coverage strip (only when clustered), right under the hero.
+        if (_cluster != null)
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
-                  AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.md),
-              child: Text('More to read',
-                  style: AppText.headline.copyWith(color: c.text)),
+                  AppSpace.lg, AppSpace.md, AppSpace.lg, 0),
+              child: _fullCoverage(c, _cluster!),
             ),
           ),
+
+        // ── The infinite personalised feed below the hero ───────────────────────
+        if (mixed)
           SliverList.builder(
-            itemCount: restPairs.length,
+            itemCount: rows.length,
             itemBuilder: (context, i) {
-              final row = restPairs[i];
+              final row = rows[i];
               return FadeSlideIn(
                 key: ValueKey(row.first.id),
                 child: row.length == 2
                     ? feedPairRow(context, row)
-                    : Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                            AppSpace.lg, AppSpace.md, AppSpace.lg, AppSpace.md),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: CompactCard(article: row.first, width: 220),
-                        ),
-                      ),
+                    // +1 so the pushed story stays the only hero (no double hero).
+                    : newsFeedCard(i + 1, row.first,
+                        flushBelow: newsFeedFlushBelow(rows, i),
+                        videoOk: videoOk.contains(row.first.id)),
               );
             },
-          ),
-        ],
-
-        // ── 4b. Magazine / Grid / List — all image "More News" in the chosen view
-        if (!mixed && imageMore.isNotEmpty) ...[
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.md),
-              child: Text('More News',
-                  style: AppText.headline.copyWith(color: c.text)),
-            ),
-          ),
+          )
+        else
           feedViewSliver(_view, imageMore),
-        ],
 
-        // ── 5. "More headlines" — pooled no-photo stories as T1 text rows ───────
+        // ── "More headlines" — pooled no-photo stories as T1 text rows ──────────
         if (noPhotoMore.isNotEmpty)
           SliverToBoxAdapter(child: moreHeadlinesBlock(context, noPhotoMore)),
 
-        // ── Bottom padding ──────────────────────────────────────────────────────
-        const SliverToBoxAdapter(
-          child: SizedBox(height: AppSpace.xl),
+        // ── Infinite-scroll loader / tail ───────────────────────────────────────
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xl),
+            child: _hasMore
+                ? const Center(child: CircularProgressIndicator.adaptive())
+                : const SizedBox(height: AppSpace.lg),
+          ),
         ),
       ],
     );

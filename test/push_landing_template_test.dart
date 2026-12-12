@@ -29,16 +29,17 @@ void main() {
           reason: 'StoryPage must show the shared footer tabs.');
     });
 
-    test('has the 4-part body: hero → More News slider → compact pairs', () {
+    test('is one continuous Feed-rhythm stream: hero + infinite feed', () {
       expect(src, contains('newsFeedCard(0'),
-          reason: 'The pushed story must render as the big hero card.');
-      expect(src, contains("'More News'"),
-          reason: 'The horizontal "More News" slider is required.');
-      expect(src, contains('CompactCard('),
-          reason: 'The slider rail uses CompactCard (homepage-Trending style).');
+          reason: 'The pushed story must render as the hero at the top.');
+      expect(src, contains('planFeedRows('),
+          reason: 'The feed below the hero uses the shared Feed cadence '
+              '(owner 2026-12-12 — one rhythm, not a bespoke slider/pairs mix).');
       expect(src, contains('feedPairRow('),
-          reason: 'The remainder must be 2-up compact pairs — NO trailing big '
-              'cover card (owner spec 2026-11-27).');
+          reason: 'The Feed rhythm includes 2-up pairs.');
+      expect(src, contains('_fetchFeed(append: true)'),
+          reason: 'The landing must scroll-to-load-more (infinite feed = the ad '
+              'surface).');
     });
 
     test('never routes through the Feed tab (DiscoverPage)', () {

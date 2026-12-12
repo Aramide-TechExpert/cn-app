@@ -59,24 +59,30 @@ has NO time filter** (it's a fixed pushed set — nothing to narrow). `FeedView`
 lives in `feed_filters.dart` (NOT discover_page) so landings never import
 DiscoverPage. Enforced by `push_landing_template_test.dart`.
 
-- **Single push** → `/story/:id` → `StoryPage`, in order:
-  0. **Header** — `landingHeader(eyebrow: 'Top Story', title: <source>)`
-  1. **Big hero** — the story as `newsFeedCard(0)`, the focal card (NO
-     "Continue reading" button — the hero is the focus)
-  2. **Full Coverage** row — only when the story belongs to a cluster
-  3. **"More News" slider** — a horizontal `CompactCard(width: 220)` rail,
-     exactly like the homepage "Trending now" section (first 8 of more-news)
-  4. **"More to read"** — the remainder as **2-up compact pairs** (`feedPairRow`,
-     the small side-by-side Feed-page cards). NO trailing big cover card
-     (owner spec 2026-11-27). A lone odd item → a single `CompactCard`.
-  5. **"More headlines"** — no-photo stories pooled out of the slider/pairs via
-     `splitForHeadlines` + `moreHeadlinesBlock` (owner 2026-12-05), so they never
-     show a lone placeholder `CompactCard`. Slider + pairs are image-only.
-- **Digest (multi-push)** → `/digest?ids=` → `DigestPage`:
-  0. **Header** — `landingHeader(eyebrow: '<n> stories', title: 'Fresh Stories')`
-  1. the pushed group via `planFeedRows(split.withImage)` + `newsFeedCard` +
-     `feedPairRow` — identical to the Feed tab (which also pools), then a
-     trailing `moreHeadlinesBlock` for the no-photo stories.
+**Both landings are now ONE continuous Feed-rhythm stream (owner 2026-12-12)** —
+NOT a bespoke hero/slider/pairs template. The old mix of four layouts read as
+"odd dynamism"; the landing now looks and scrolls exactly like the Feed tab,
+seeded with the pushed content, and **scrolls infinitely** (so it's engaging and
+is the **ad placement surface** — interleave an ad row into `rows` when Phase-1
+ads ship). It is still a **top-level route**, never the real `DiscoverPage`, so
+the Feed-tab bug can't return.
+
+- **Single push** → `/story/:id` → `StoryPage`:
+  0. **Header** — `landingHeader(eyebrow: 'Top Story', title: <source>)` + the
+     shared `FeedViewButton` + `FeedTimeButton`.
+  1. **Hero** — the pushed story as `newsFeedCard(0)` (T1 card if it has no
+     photo — owner Option 2, 2026-12-12).
+  2. **Full Coverage** strip — only when the story belongs to a cluster.
+  3. **Infinite feed** — the user's personalised feed below the hero via
+     `planFeedRows` + `newsFeedCard(i+1)` / `feedPairRow` (the `+1` keeps the
+     pushed story the only hero), paginated with a cursor + scroll-to-load-more
+     (`_fetchFeed(append: true)`). `FeedTimeButton` re-queries it.
+  4. **"More headlines"** — no-photo stories pooled via `splitForHeadlines` +
+     `moreHeadlinesBlock` (standing order), never a lone placeholder card.
+- **Digest (multi-push)** → `/digest?ids=` → `DigestPage`: same stream, seeded
+  with the pushed GROUP first, then the same infinite personalised feed
+  (`[...articles, ..._more]` → `planFeedRows`), `FeedViewButton` only (no time
+  filter — the group is fixed), trailing `moreHeadlinesBlock`.
 
 **No-photo rule on landings (owner 2026-12-05):** the standing order applies
 here too — a no-photo story is NEVER a large/Featured card and never leads.
