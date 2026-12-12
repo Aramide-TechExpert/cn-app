@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../data/auth_controller.dart' show currentUserProvider, preferencesCustomizedProvider, prefCalloutShownProvider;
+import '../../data/auth_controller.dart' show currentUserProvider, preferencesCustomizedProvider;
 import '../../data/discover_controller.dart'
     show statsProvider, clustersProvider, widgetsDataProvider;
 import '../../data/dismissed_controller.dart';
@@ -48,8 +48,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     _ => FeedView.mixed,
   };
   Timer? _statsTimer;
-
-  String? _lastUserId;
 
   @override
   void initState() {
@@ -129,47 +127,17 @@ class _HomePageState extends ConsumerState<HomePage> {
     final controller = ref.read(feedControllerProvider.notifier);
     // Personalized rail — articles from the user's followed categories.
     final forYou = ref.watch(forYouFeedProvider).valueOrNull ?? const <Article>[];
-    final firstRun = !ref.watch(settingsControllerProvider).firstRunSeen;
+    final settings = ref.watch(settingsControllerProvider);
+    final firstRun = !settings.firstRunSeen;
     final dismissed = ref.watch(dismissedProvider);
     final user = ref.watch(currentUserProvider);
     final prefsCustomized = ref.watch(preferencesCustomizedProvider);
-    final shouldShowPrefCallout = user != null && !prefsCustomized;
-    final calloutShown = ref.watch(prefCalloutShownProvider);
-
-    // Reset callout-shown flag when user changes (account switch or sign-out).
-    if (_lastUserId != user?.id) {
-      _lastUserId = user?.id;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(prefCalloutShownProvider.notifier).state = false;
-      });
-    }
-
-    // Show preference-callout popup once per session when user has uncustomized prefs.
-    if (shouldShowPrefCallout && !calloutShown) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(prefCalloutShownProvider.notifier).state = true;
-        showDialog(
-          context: context,
-          builder: (_) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadii.md)),
-            icon: Icon(Icons.notifications_none, color: c.brand),
-            title: Text('Customize push notifications', style: AppText.bodyStrong.copyWith(color: c.text)),
-            content: Text('Choose which stories get sent to you', style: AppText.caption.copyWith(color: c.textSecondary)),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(_), child: const Text('Later')),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: c.brand),
-                onPressed: () {
-                  Navigator.pop(_);
-                  context.push('/settings');
-                },
-                child: const Text('Settings'),
-              ),
-            ],
-          ),
-        );
-      });
-    }
+    // A quiet, dismissible inline nudge (NOT a modal) — shown only while the
+    // user hasn't customized prefs AND hasn't dismissed it. Dismissal persists,
+    // so it never pops up again (owner: the modal was intrusive + kept
+    // reappearing every session).
+    final showPrefCallout =
+        user != null && !prefsCustomized && !settings.pushCalloutDismissed;
 
     return Scaffold(
       backgroundColor: c.bg,
@@ -423,6 +391,47 @@ class _HomePageState extends ConsumerState<HomePage> {
                               .read(settingsControllerProvider.notifier)
                               .markFirstRunSeen(),
                           child: Icon(Icons.close, size: 18, color: c.textFaint),
+                        ),
+                      ]),
+                    ),
+                  ),
+                // Quiet, dismissible push-notification nudge (replaces the old
+                // intrusive modal). Tap "Customize" → Settings; X → dismiss
+                // forever (persisted).
+                if (showPrefCallout)
+                  SliverToBoxAdapter(
+                    child: Container(
+                      margin: const EdgeInsets.fromLTRB(
+                          AppSpace.lg, 0, AppSpace.lg, AppSpace.md),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.md, vertical: AppSpace.sm),
+                      decoration: BoxDecoration(
+                        color: c.bgInset,
+                        borderRadius: BorderRadius.circular(AppRadii.md),
+                      ),
+                      child: Row(children: [
+                        Icon(Icons.notifications_none, color: c.brand, size: 18),
+                        const SizedBox(width: AppSpace.sm),
+                        Expanded(
+                          child: Text('Choose which stories get sent to you',
+                              style: AppText.caption.copyWith(color: c.text)),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpace.sm),
+                              minimumSize: Size.zero,
+                              tapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap),
+                          onPressed: () => context.push('/settings'),
+                          child: Text('Customize',
+                              style: AppText.callout.copyWith(color: c.brand)),
+                        ),
+                        InkResponse(
+                          onTap: () => ref
+                              .read(settingsControllerProvider.notifier)
+                              .dismissPushCallout(),
+                          child: Icon(Icons.close, size: 16, color: c.textFaint),
                         ),
                       ]),
                     ),

@@ -16,26 +16,32 @@ class AppSettings {
     this.themeMode = ThemeMode.system,
     this.textScale = 0.95, // pre-load flash matches the compiled Default
     this.firstRunSeen = true,
+    this.pushCalloutDismissed = false,
   });
   final ThemeMode themeMode;
   final double textScale;
   final bool firstRunSeen;
+  // Once the user dismisses the "customize push" nudge, never show it again.
+  final bool pushCalloutDismissed;
 
   AppSettings copyWith({
     ThemeMode? themeMode,
     double? textScale,
     bool? firstRunSeen,
+    bool? pushCalloutDismissed,
   }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
         textScale: textScale ?? this.textScale,
         firstRunSeen: firstRunSeen ?? this.firstRunSeen,
+        pushCalloutDismissed: pushCalloutDismissed ?? this.pushCalloutDismissed,
       );
 }
 
 const _kThemeMode = 'clusternews:themeMode';
 const _kTextScale = 'clusternews:textScale';
 const _kFirstRun = 'clusternews:firstRunSeen';
+const _kPushCallout = 'clusternews:pushCalloutDismissed';
 
 /// The ONLY text scales the app renders — an exact 5% ladder (owner
 /// 2026-08-16): Small 0.9, Default 0.95, Large 1.0 (the design's base).
@@ -86,6 +92,7 @@ class SettingsController extends Notifier<AppSettings> {
         final v => snapTextScale(v),
       },
       firstRunSeen: _prefs!.getBool(_kFirstRun) ?? false,
+      pushCalloutDismissed: _prefs!.getBool(_kPushCallout) ?? false,
     );
   }
 
@@ -93,6 +100,12 @@ class SettingsController extends Notifier<AppSettings> {
     state = state.copyWith(firstRunSeen: true);
     await _ensure();
     await _prefs!.setBool(_kFirstRun, true);
+  }
+
+  Future<void> dismissPushCallout() async {
+    state = state.copyWith(pushCalloutDismissed: true);
+    await _ensure();
+    await _prefs!.setBool(_kPushCallout, true);
   }
 
   Future<void> _ensure() async =>

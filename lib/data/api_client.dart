@@ -11,17 +11,45 @@ import '../models/widgets_data.dart';
 /// hybrid model (public feed + secret-backed aggregates). User-owned writes go
 /// direct to Supabase elsewhere.
 class ApiClient {
-  ApiClient({Dio? dio})
-      : _dio = dio ??
-            Dio(BaseOptions(
-              baseUrl: Config.apiBase,
-              // Generous on mobile: flaky WiFi/cellular + a cold serverless
-              // backend can take >15s to establish. Too-tight timeouts turned
-              // a slow connection into a hard "Couldn't load" / blank landing.
-              connectTimeout: const Duration(seconds: 30),
-              receiveTimeout: const Duration(seconds: 30),
-              headers: {'Accept': 'application/json'},
-            ));
+  ApiClient({Dio? dio}) : _dio = dio ?? _buildDio();
+
+  static Dio _buildDio() {
+    final dio = Dio(BaseOptions(
+      baseUrl: Config.apiBase,
+      // Generous on mobile: flaky WiFi/cellular + a cold serverless backend can
+      // take >15s to establish. Too-tight timeouts turned a slow connection
+      // into a hard "Couldn't load" / blank landing.
+      connectTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 30),
+      headers: {'Accept': 'application/json'},
+    ));
+    // Auto-retry transient network failures (timeout / connection drop) on safe
+    // GET reads — up to 2 extra tries with a short backoff. A cold relay/origin
+    // first-hit on a flaky WiFi now self-heals instead of surfacing a glitch.
+    dio.interceptors.add(InterceptorsWrapper(
+      onError: (e, handler) async {
+        const transient = {
+          DioExceptionType.connectionTimeout,
+          DioExceptionType.receiveTimeout,
+          DioExceptionType.sendTimeout,
+          DioExceptionType.connectionError,
+        };
+        final opts = e.requestOptions;
+        final tries = (opts.extra['retry'] as int?) ?? 0;
+        if (transient.contains(e.type) && opts.method == 'GET' && tries < 2) {
+          await Future<void>.delayed(Duration(milliseconds: 400 * (tries + 1)));
+          opts.extra['retry'] = tries + 1;
+          try {
+            return handler.resolve(await dio.fetch<dynamic>(opts));
+          } on DioException catch (err) {
+            return handler.next(err);
+          }
+        }
+        return handler.next(e);
+      },
+    ));
+    return dio;
+  }
 
   final Dio _dio;
 
